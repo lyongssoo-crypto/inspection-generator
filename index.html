@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>정밀안전점검 임의값 생성기</title>
+<script src="jszip.min.js"></script>
+<style>
+  :root {
+    --bg: #f5f4ef;
+    --surface: #ffffff;
+    --surface-2: #efede6;
+    --border: #dcd8cc;
+    --text: #1c2430;
+    --muted: #646d7a;
+    --accent: #1d4ed8;
+    --accent-soft: #e0e7ff;
+    --amber: #b45309;
+    --amber-soft: #fef3c7;
+    --ok: #15803d;
+    --ok-soft: #dcfce7;
+    --danger: #b91c1c;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #13161b;
+      --surface: #1b2028;
+      --surface-2: #242a34;
+      --border: #313947;
+      --text: #eef2f6;
+      --muted: #98a2b3;
+      --accent: #60a5fa;
+      --accent-soft: #1e3a5f;
+      --amber: #fbbf24;
+      --amber-soft: #422006;
+      --ok: #4ade80;
+      --ok-soft: #14532d;
+      --danger: #f87171;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 14px 14px calc(28px + env(safe-area-inset-bottom));
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--text);
+    margin-bottom: 14px;
+  }
+  .title-box h1 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .title-box p {
+    margin: 3px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .badge-sample {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: var(--amber-soft);
+    color: var(--amber);
+    white-space: nowrap;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .tab-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: var(--sans);
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 10px 8px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab-btn.active {
+    background: var(--text);
+    color: var(--bg);
+    border-color: var(--text);
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .card-hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .card-title {
+    font-size: 14.5px;
+    font-weight: 800;
+    margin: 0;
+  }
+  .sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Grid & Inputs */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 600px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+  label.fld {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13.5px;
+  }
+  input.mono { font-family: var(--mono); }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 9px 14px;
+    border-radius: 9px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+  .btn.ok {
+    background: var(--ok);
+    border-color: var(--ok);
+    color: #ffffff;
+  }
+  .btn.sm {
+    padding: 5px 9px;
+    font-size: 12px;
+    border-radius: 7px;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Dropzone */
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 18px 12px;
+    text-align: center;
+    background: var(--bg);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .dropzone.dragover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .dropzone strong { display: block; font-size: 14px; margin-bottom: 4px; }
+  .file-status {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--ok-soft);
+    color: var(--ok);
+    font-size: 12.5px;
+    font-weight: 700;
+    display: none;
+  }
+  .file-status.show { display: block; }
+
+  /* Tables */
+  .tbl-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    margin-top: 8px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  th, td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    white-space: nowrap;
+  }
+  th {
+    background: var(--surface-2);
+    font-weight: 700;
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+  td.mono { font-family: var(--mono); }
+  td.num { font-family: var(--mono); text-align: right; }
+  tr:last-child td { border-bottom: none; }
+
+  /* Chip pills */
+  .pill {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .pill.a { background: var(--ok-soft); color: var(--ok); }
+  .pill.b { background: var(--accent-soft); color: var(--accent); }
+  .pill.c { background: var(--amber-soft); color: var(--amber); }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(20px);
+    background: var(--text);
+    color: var(--bg);
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s;
+    z-index: 999;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title-box">
+      <h1>정밀안전점검 임의값 생성기</h1>
+      <p>도우미 2단계(기울기 복붙 · 강도 엑셀 · 탄산화 엑셀) 테스트용 데이터 생성</p>
+    </div>
+    <span class="badge-sample">테스트·샘플용</span>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="tilt">📐 기울기 (복붙)</button>
+    <button class="tab-btn" data-tab="strength">🧱 콘크리트 강도</button>
+    <button class="tab-btn" data-tab="carb">🧪 탄산화</button>
+  </div>
+
+  <!-- TAB 1: 기울기 -->
+  <section id="tab-tilt" class="panel active">
+    <div class="card">
+      <div class="card-hd">
+        <h2 class="card-title">1. 동 · 측정 조건</h2>
+        <button class="btn sm" id="btnAddTiltDong">+ 동 추가</button>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>동</th>
+              <th>지상 층수</th>
+              <th>측정 높이(mm)</th>
+              <th>삭제</th>
+            </tr>
+          </thead>
+          <tbody id="tiltDongBody"></tbody>
+        </table>
+      </div>
+      <div class="grid-3" style="margin-top:10px;">
+        <label class="fld">
+          목표 기울기 등급
+          <select id="tiltGrade">
+            <option value="a">a등급 (1/750 미만 · 1/1,000 ~ 1/3,200)</option>
+            <option value="b" selected>b등급 (1/750 ~ 1/500 · 1/530 ~ 1/720)</option>
+            <option value="c">c등급 (1/500 ~ 1/250 · 1/280 ~ 1/470)</option>
+            <option value="mix_ab">a·b 혼합 (주로 a, 일부 b)</option>
+            <option value="custom">직접 범위 지정</option>
+          </select>
+        </label>
+        <label class="fld">
+          측정위치 (쉼표 구분)
+          <input type="text" id="tiltLocations" value="동측면, 서측면, 남측면, 북측면">
+        </label>
+        <label class="fld">
+          방향 표기
+          <select id="tiltDirMode">
+            <option value="HLHR" selected>HL / HR (기울기 양식)</option>
+            <option value="NSEW">동 / 서 / 남 / 북</option>
+          </select>
+        </label>
+      </div>
+      <div id="tiltCustomBox" class="grid-2" style="margin-top:8px; display:none;">
+        <label class="fld">분모 최소 (예: 550 → 1/550)
+          <input type="number" id="tiltMinDen" value="550" min="100" max="10000">
+        </label>
+        <label class="fld">분모 최대 (예: 1200 → 1/1200)
+          <input type="number" id="tiltMaxDen" value="1200" min="100" max="10000">
+        </label>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" id="btnGenTilt">🎲 기울기 임의값 생성</button>
+        <button class="btn ok" id="btnCopyTilt" disabled>📋 도우미 붙여넣기용 복사</button>
+        <button class="btn" id="btnCsvTilt" disabled>📥 CSV 저장</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd">
+        <h2 class="card-title">2. 생성 결과 미리보기</h2>
+        <span class="sub" id="tiltSummary">생성 버튼을 눌러 주세요</span>
+      </div>
+      <div class="tbl-wrap" style="max-height:360px; overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>동</th>
+              <th>측정위치</th>
+              <th>NO</th>
+              <th>높이(mm)</th>
+              <th>도</th>
+              <th>분</th>
+              <th>초</th>
+              <th>방향</th>
+              <th>기울기</th>
+              <th>등급</th>
+            </tr>
+          </thead>
+          <tbody id="tiltResultBody">
+            <tr><td colspan="10" style="text-align:center; color:var(--muted); padding:20px;">아직 생성된 값이 없습니다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="tiltTsvWrap" style="margin-top:10px; display:none;">
+        <div class="sub" style="margin-bottom:4px;">붙여넣기용 텍스트 (길게 눌러 전체 선택·복사 가능)</div>
+        <textarea id="tiltTsvBox" class="mono" rows="5" readonly style="font-size:12px; white-space:pre;"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: 콘크리트 강도 -->
+  <section id="tab-strength" class="panel">
+    <div class="card">
+      <div class="card-hd">
+        <h2 class="card-title">1. 강도 엑셀(.xlsx) 올리기</h2>
+        <span class="sub">서식·수식 그대로 반발경도만 채웁니다</span>
+      </div>
+      <div class="dropzone" id="strDrop">
+        <strong>여기를 눌러 강도 엑셀 파일 선택</strong>
+        <span class="sub">도우미에서 만든 '새 현장용 엑셀' 또는 기존 강도 엑셀(.xlsx)</span>
+        <input type="file" id="strFile" accept=".xlsx" style="display:none;">
+      </div>
+      <div class="file-status" id="strFileStatus"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd">
+        <h2 class="card-title">2. 층별 설계기준강도 · 목표 강도비</h2>
+        <button class="btn sm" id="btnAddStrRule">+ 구간 추가</button>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>시작층</th>
+              <th>끝층 (비우면 최상층)</th>
+              <th>기준강도 (MPa)</th>
+              <th>삭제</th>
+            </tr>
+          </thead>
+          <tbody id="strRuleBody"></tbody>
+        </table>
+      </div>
+      <div class="grid-3" style="margin-top:10px;">
+        <label class="fld">
+          목표 강도 비율 (기준강도 대비)
+          <select id="strTargetMode">
+            <option value="safe_a" selected>합격권 (103% ~ 122%)</option>
+            <option value="tight_b">경계~적정 (93% ~ 108%)</option>
+            <option value="low_c">미달 포함 테스트 (78% ~ 98%)</option>
+            <option value="custom">직접 비율 입력</option>
+          </select>
+        </label>
+        <label class="fld">
+          재령계수 (α)
+          <input type="number" id="strAlpha" value="0.65" step="0.01" min="0.5" max="1.2">
+        </label>
+        <label class="fld">
+          타격 산포 (±편차)
+          <input type="number" id="strSpread" value="3" min="1" max="8">
+        </label>
+      </div>
+      <div id="strCustomBox" class="grid-2" style="margin-top:8px; display:none;">
+        <label class="fld">최소 비율 (%)
+          <input type="number" id="strMinPct" value="100" min="50" max="200">
+        </label>
+        <label class="fld">최대 비율 (%)
+          <input type="number" id="strMaxPct" value="125" min="50" max="200">
+        </label>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" id="btnGenStr" disabled>🎲 강도 임의값 채우기</button>
+        <button class="btn ok" id="btnDlStr" disabled>📥 채워진 강도 엑셀 받기</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd">
+        <h2 class="card-title">3. 채우기 결과 요약</h2>
+        <span class="sub" id="strSummary">엑셀을 먼저 올려 주세요</span>
+      </div>
+      <div class="tbl-wrap" style="max-height:300px; overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>동</th>
+              <th>측정위치</th>
+              <th>타격각도</th>
+              <th>평균 반발경도</th>
+              <th>보정강도(MPa)</th>
+              <th>기준강도</th>
+            </tr>
+          </thead>
+          <tbody id="strResultBody">
+            <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:20px;">강도 엑셀을 올리고 채우기 버튼을 누르면 요약이 나옵니다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: 탄산화 -->
+  <section id="tab-carb" class="panel">
+    <div class="card">
+      <div class="card-hd">
+        <h2 class="card-title">1. 탄산화 엑셀(.xlsx) 올리기</h2>
+        <span class="sub">서식·수식 그대로 중성화 깊이·피복두께만 채웁니다</span>
+      </div>
+      <div class="dropzone" id="carbDrop">
+        <strong>여기를 눌러 탄산화 엑셀 파일 선택</strong>
+        <span class="sub">도우미에서 만든 '새 현장용 엑셀' 또는 기존 탄산화 엑셀(.xlsx)</span>
+        <input type="file" id="carbFile" accept=".xlsx" style="display:none;">
+      </div>
+      <div class="file-status" id="carbFileStatus"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd">
+        <h2 class="card-title">2. 탄산화 목표 조건</h2>
+      </div>
+      <div class="grid-3">
+        <label class="fld">
+          목표 평가 등급
+          <select id="carbGrade">
+            <option value="a">a등급 (피복두께의 25% 이하)</option>
+            <option value="b" selected>b등급 (피복두께의 25% 초과 ~ 50% 이하)</option>
+            <option value="c">c등급 (피복두께의 50% 초과 ~ 75% 이하)</option>
+            <option value="mix_ab">a·b 혼합 (101~106동 섞어서)</option>
+          </select>
+        </label>
+        <label class="fld">
+          실제 피복두께 최소(mm)
+          <input type="number" id="carbCoverMin" value="29.0" step="0.5" min="15" max="60">
+        </label>
+        <label class="fld">
+          실제 피복두께 최대(mm)
+          <input type="number" id="carbCoverMax" value="32.0" step="0.5" min="15" max="60">
+        </label>
+      </div>
+      <div class="grid-3" style="margin-top:8px;">
+        <label class="fld">
+          마감두께(mm)
+          <input type="number" id="carbFinish" value="0" step="1" min="0" max="30">
+        </label>
+        <label class="fld">
+          현재년도
+          <input type="number" id="carbYearNow" value="2026" min="2000" max="2050">
+        </label>
+        <label class="fld">
+          준공년도
+          <input type="number" id="carbYearBuilt" value="2023" min="1970" max="2050">
+        </label>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" id="btnGenCarb" disabled>🎲 탄산화 임의값 채우기</button>
+        <button class="btn ok" id="btnDlCarb" disabled>📥 채워진 탄산화 엑셀 받기</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd">
+        <h2 class="card-title">3. 채우기 결과 요약</h2>
+        <span class="sub" id="carbSummary">엑셀을 먼저 올려 주세요</span>
+      </div>
+      <div class="tbl-wrap" style="max-height:300px; overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>동</th>
+              <th>위치</th>
+              <th>부재</th>
+              <th>중성화 깊이(mm)</th>
+              <th>피복두께(mm)</th>
+              <th>잔존수명(년)</th>
+              <th>평가</th>
+            </tr>
+          </thead>
+          <tbody id="carbResultBody">
+            <tr><td colspan="7" style="text-align:center; color:var(--muted); padding:20px;">탄산화 엑셀을 올리고 채우기 버튼을 누르면 요약이 나옵니다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const toastEl = document.getElementById("toast");
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastEl._t);
+  toastEl._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
+}
+function rand(min, max) { return min + Math.random() * (max - min); }
+function randInt(min, max) { return Math.floor(rand(min, max + 1)); }
+function roundN(v, d) { const m = Math.pow(10, d); return Math.round(v * m) / m; }
+
+// Tabs
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+// ======================== TAB 1: 기울기 ========================
+let tiltDongs = [
+  { name: "101동", floors: 23, heightMm: 64400 },
+  { name: "102동", floors: 24, heightMm: 67200 },
+  { name: "103동", floors: 21, heightMm: 58800 },
+  { name: "104동", floors: 21, heightMm: 58800 },
+  { name: "105동", floors: 22, heightMm: 61600 },
+  { name: "106동", floors: 25, heightMm: 70000 }
+];
+try {
+  const saved = localStorage.getItem("insp_tilt_dongs_v1");
+  if (saved) tiltDongs = JSON.parse(saved);
+} catch {}
+
+function saveTiltDongs() {
+  try { localStorage.setItem("insp_tilt_dongs_v1", JSON.stringify(tiltDongs)); } catch {}
+}
+
+function renderTiltDongs() {
+  const tb = document.getElementById("tiltDongBody");
+  tb.innerHTML = "";
+  tiltDongs.forEach((d, idx) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input type="text" value="${d.name}" style="width:76px;" data-k="name" data-i="${idx}"></td>
+      <td><input type="number" class="mono" value="${d.floors}" min="1" max="99" style="width:68px;" data-k="floors" data-i="${idx}"></td>
+      <td><input type="number" class="mono" value="${d.heightMm}" step="100" min="1000" style="width:96px;" data-k="heightMm" data-i="${idx}"></td>
+      <td><button class="btn sm" data-del="${idx}">×</button></td>
+    `;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll("input").forEach(inp => {
+    inp.addEventListener("change", () => {
+      const i = +inp.dataset.i;
+      const k = inp.dataset.k;
+      if (k === "floors") {
+        tiltDongs[i].floors = Math.max(1, +inp.value || 20);
+        tiltDongs[i].heightMm = tiltDongs[i].floors * 2800;
+        renderTiltDongs();
+      } else if (k === "heightMm") {
+        tiltDongs[i].heightMm = Math.max(1000, +inp.value || 56000);
+      } else {
+        tiltDongs[i].name = inp.value.trim() || `${101+i}동`;
+      }
+      saveTiltDongs();
+    });
+  });
+  tb.querySelectorAll("button[data-del]").forEach(b => {
+    b.addEventListener("click", () => {
+      if (tiltDongs.length <= 1) return;
+      tiltDongs.splice(+b.dataset.del, 1);
+      saveTiltDongs();
+      renderTiltDongs();
+    });
+  });
+}
+renderTiltDongs();
+
+document.getElementById("btnAddTiltDong").addEventListener("click", () => {
+  const nextNum = 101 + tiltDongs.length;
+  tiltDongs.push({ name: `${nextNum}동`, floors: 20, heightMm: 56000 });
+  saveTiltDongs();
+  renderTiltDongs();
+});
+
+document.getElementById("tiltGrade").addEventListener("change", e => {
+  document.getElementById("tiltCustomBox").style.display = e.target.value === "custom" ? "grid" : "none";
+});
+
+let tiltRows = [];
+function getDenRange(grade) {
+  if (grade === "a") return [1050, 3200];
+  if (grade === "b") return [535, 725];
+  if (grade === "c") return [280, 470];
+  if (grade === "mix_ab") return Math.random() < 0.7 ? [1000, 2600] : [540, 720];
+  const mn = Math.max(100, +document.getElementById("tiltMinDen").value || 550);
+  const mx = Math.max(mn + 10, +document.getElementById("tiltMaxDen").value || 1200);
+  return [mn, mx];
+}
+
+function tiltGradeLabel(den) {
+  if (den >= 750) return ["a", "a"];
+  if (den >= 500) return ["b", "b"];
+  return ["c", "c"];
+}
+
+document.getElementById("btnGenTilt").addEventListener("click", () => {
+  const grade = document.getElementById("tiltGrade").value;
+  const locs = document.getElementById("tiltLocations").value.split(",").map(s => s.trim()).filter(Boolean);
+  if (!locs.length) { toast("측정위치를 입력해 주세요."); return; }
+  const dirMode = document.getElementById("tiltDirMode").value;
+  const dirNames = ["동", "서", "남", "북"];
+  tiltRows = [];
+
+  tiltDongs.forEach(d => {
+    locs.forEach((loc, lIdx) => {
+      const [mn, mx] = getDenRange(grade);
+      const targetDen = rand(mn, mx);
+      // tan(theta) = 1 / targetDen
+      const degFloat = Math.atan(1 / targetDen) * (180 / Math.PI);
+      let totalSec = Math.round(degFloat * 3600);
+      if (totalSec < 5) totalSec = 5;
+      const deg = Math.floor(totalSec / 3600);
+      const min = Math.floor((totalSec % 3600) / 60);
+      const sec = totalSec % 60;
+      const actualTan = Math.tan((deg + min / 60 + sec / 3600) * Math.PI / 180);
+      const actualDen = actualTan > 0 ? Math.round(1 / actualTan) : 9999;
+      const dir = dirMode === "HLHR" ? (Math.random() < 0.5 ? "HL" : "HR") : (dirNames[lIdx % 4]);
+      tiltRows.push({
+        dong: d.name,
+        loc,
+        no: lIdx + 1,
+        heightMm: d.heightMm,
+        deg, min, sec, dir,
+        den: actualDen
+      });
+    });
+  });
+
+  const tb = document.getElementById("tiltResultBody");
+  tb.innerHTML = "";
+  tiltRows.forEach(r => {
+    const [gLabel, gCls] = tiltGradeLabel(r.den);
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${r.dong}</td>
+      <td>${r.loc}</td>
+      <td class="num">${r.no}</td>
+      <td class="num">${r.heightMm.toLocaleString()}</td>
+      <td class="num">${r.deg}</td>
+      <td class="num">${r.min}</td>
+      <td class="num">${r.sec}</td>
+      <td class="mono">${r.dir}</td>
+      <td class="mono">1/${r.den}</td>
+      <td><span class="pill ${gCls}">${gLabel}</span></td>
+    `;
+    tb.appendChild(tr);
+  });
+  document.getElementById("tiltSummary").textContent = `총 ${tiltRows.length}행 생성됨`;
+  document.getElementById("btnCopyTilt").disabled = false;
+  document.getElementById("btnCsvTilt").disabled = false;
+  const tsv = tiltRows.map(r => `${r.dong}\t${r.loc}\t${r.no}\t${r.heightMm}\t${r.deg}\t${r.min}\t${r.sec}\t${r.dir}`).join("\n");
+  document.getElementById("tiltTsvBox").value = tsv;
+  document.getElementById("tiltTsvWrap").style.display = "block";
+  toast(`기울기 ${tiltRows.length}행 생성 완료!`);
+});
+
+document.getElementById("btnCopyTilt").addEventListener("click", () => {
+  if (!tiltRows.length) return;
+  const box = document.getElementById("tiltTsvBox");
+  box.focus();
+  box.select();
+  box.setSelectionRange(0, box.value.length);
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch {}
+  toast(ok ? "복사 완료! 도우미 앱 기울기 칸에 붙여넣기 하세요." : "아래 텍스트가 선택됐어요. 길게 눌러 복사하세요.");
+});
+
+document.getElementById("btnCsvTilt").addEventListener("click", () => {
+  if (!tiltRows.length) return;
+  const header = "동,측정위치,NO,높이(mm),도,분,초,방향,기울기\n";
+  const body = tiltRows.map(r => `${r.dong},${r.loc},${r.no},${r.heightMm},${r.deg},${r.min},${r.sec},${r.dir},1/${r.den}`).join("\n");
+  const blob = new Blob(["\uFEFF" + header + body], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "기울기_임의값.csv";
+  a.click();
+});
+
+// ======================== XML / XLSX HELPERS ========================
+function colToIdx(col) {
+  let n = 0;
+  for (let i = 0; i < col.length; i++) n = n * 26 + (col.charCodeAt(i) - 64);
+  return n;
+}
+function idxToCol(n) {
+  let s = "";
+  while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+function parseRef(ref) {
+  const m = /^([A-Z]+)(\d+)$/.exec(ref);
+  return m ? { col: m[1], colIdx: colToIdx(m[1]), row: +m[2] } : null;
+}
+
+async function readWorkbookSheets(arrayBuffer) {
+  const zip = await JSZip.loadAsync(arrayBuffer);
+  const wbXml = await zip.file("xl/workbook.xml").async("string");
+  const relsXml = await zip.file("xl/_rels/workbook.xml.rels").async("string");
+  let sharedStrings = [];
+  if (zip.file("xl/sharedStrings.xml")) {
+    const ssXml = await zip.file("xl/sharedStrings.xml").async("string");
+    const doc = new DOMParser().parseFromString(ssXml, "application/xml");
+    sharedStrings = Array.from(doc.getElementsByTagName("si")).map(si =>
+      Array.from(si.getElementsByTagName("t")).map(t => t.textContent).join("")
+    );
+  }
+  const relDoc = new DOMParser().parseFromString(relsXml, "application/xml");
+  const relMap = {};
+  Array.from(relDoc.getElementsByTagName("Relationship")).forEach(r => {
+    relMap[r.getAttribute("Id")] = r.getAttribute("Target").replace(/^\/?xl\//, "xl/");
+  });
+  const wbDoc = new DOMParser().parseFromString(wbXml, "application/xml");
+  const sheets = [];
+  Array.from(wbDoc.getElementsByTagName("sheet")).forEach(s => {
+    const name = s.getAttribute("name");
+    const rId = s.getAttribute("r:id") || s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+    let path = relMap[rId];
+    if (path && !path.startsWith("xl/")) path = "xl/" + path;
+    sheets.push({ name, path });
+  });
+  return { zip, sheets, sharedStrings };
+}
+
+function extractCellsMap(sheetXml, sharedStrings) {
+  const doc = new DOMParser().parseFromString(sheetXml, "application/xml");
+  const map = {};
+  Array.from(doc.getElementsByTagName("c")).forEach(c => {
+    const r = c.getAttribute("r");
+    const t = c.getAttribute("t");
+    const fEl = c.getElementsByTagName("f")[0];
+    const vEl = c.getElementsByTagName("v")[0];
+    const isEl = c.getElementsByTagName("is")[0];
+    let val = null;
+    if (t === "s" && vEl) val = sharedStrings[+vEl.textContent] ?? "";
+    else if (t === "inlineStr" && isEl) val = isEl.textContent;
+    else if (vEl) val = isNaN(+vEl.textContent) ? vEl.textContent : +vEl.textContent;
+    map[r] = { val, hasFormula: !!fEl, el: c };
+  });
+  return { doc, map };
+}
+
+function setNumericCell(doc, cellMap, ref, numVal) {
+  let entry = cellMap[ref];
+  const ns = doc.documentElement.namespaceURI;
+  if (!entry) {
+    const p = parseRef(ref);
+    if (!p) return;
+    const sheetData = doc.getElementsByTagName("sheetData")[0];
+    let rowEl = Array.from(sheetData.getElementsByTagName("row")).find(rw => +rw.getAttribute("r") === p.row);
+    if (!rowEl) {
+      rowEl = doc.createElementNS(ns, "row");
+      rowEl.setAttribute("r", String(p.row));
+      sheetData.appendChild(rowEl);
+    }
+    const cEl = doc.createElementNS(ns, "c");
+    cEl.setAttribute("r", ref);
+    const vEl = doc.createElementNS(ns, "v");
+    vEl.textContent = String(numVal);
+    cEl.appendChild(vEl);
+    rowEl.appendChild(cEl);
+    cellMap[ref] = { val: numVal, hasFormula: false, el: cEl };
+    return;
+  }
+  const cEl = entry.el;
+  if (cEl.getAttribute("t") && !entry.hasFormula) cEl.removeAttribute("t");
+  let vEl = cEl.getElementsByTagName("v")[0];
+  if (!vEl) {
+    vEl = doc.createElementNS(ns, "v");
+    cEl.appendChild(vEl);
+  }
+  vEl.textContent = String(numVal);
+  entry.val = numVal;
+}
+
+function setFormulaCachedValue(doc, cellMap, ref, val, isStr = false) {
+  const entry = cellMap[ref];
+  if (!entry) return;
+  const cEl = entry.el;
+  const ns = doc.documentElement.namespaceURI;
+  if (isStr) cEl.setAttribute("t", "str");
+  else if (cEl.getAttribute("t") === "str") cEl.removeAttribute("t");
+  let vEl = cEl.getElementsByTagName("v")[0];
+  if (!vEl) {
+    vEl = doc.createElementNS(ns, "v");
+    cEl.appendChild(vEl);
+  }
+  vEl.textContent = String(val);
+}
+
+// ======================== TAB 2: 콘크리트 강도 ========================
+let strRules = [
+  { start: "B2", end: "2", mpa: 27 },
+  { start: "3", end: "10", mpa: 24 },
+  { start: "11", end: "", mpa: 21 }
+];
+function renderStrRules() {
+  const tb = document.getElementById("strRuleBody");
+  tb.innerHTML = "";
+  strRules.forEach((r, idx) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input type="text" class="mono" value="${r.start}" style="width:74px;" data-k="start" data-i="${idx}"></td>
+      <td><input type="text" class="mono" value="${r.end}" placeholder="최상층" style="width:86px;" data-k="end" data-i="${idx}"></td>
+      <td><input type="number" class="mono" value="${r.mpa}" style="width:78px;" data-k="mpa" data-i="${idx}"></td>
+      <td><button class="btn sm" data-del="${idx}">×</button></td>
+    `;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll("input").forEach(inp => {
+    inp.addEventListener("change", () => {
+      const i = +inp.dataset.i, k = inp.dataset.k;
+      strRules[i][k] = k === "mpa" ? (+inp.value || 21) : inp.value.trim().toUpperCase();
+    });
+  });
+  tb.querySelectorAll("button[data-del]").forEach(b => {
+    b.addEventListener("click", () => {
+      if (strRules.length <= 1) return;
+      strRules.splice(+b.dataset.del, 1);
+      renderStrRules();
+    });
+  });
+}
+renderStrRules();
+document.getElementById("btnAddStrRule").addEventListener("click", () => {
+  strRules.push({ start: "", end: "", mpa: 21 });
+  renderStrRules();
+});
+document.getElementById("strTargetMode").addEventListener("change", e => {
+  document.getElementById("strCustomBox").style.display = e.target.value === "custom" ? "grid" : "none";
+});
+
+function parseFloorNum(label) {
+  if (!label) return 1;
+  const mb = /지하\s*(\d+)/.exec(label) || /B\s*(\d+)/i.exec(label);
+  if (mb) return -parseInt(mb[1], 10);
+  const mf = /(\d+)\s*층/.exec(label) || /^(\d+)$/.exec(label.trim());
+  if (mf) return parseInt(mf[1], 10);
+  return 1;
+}
+function getTargetMpaForLabel(label) {
+  const fl = parseFloorNum(label);
+  for (const r of strRules) {
+    const s = r.start ? parseFloorNum(r.start) : -999;
+    const e = r.end ? parseFloorNum(r.end) : 999;
+    if (fl >= s && fl <= e) return r.mpa;
+  }
+  return strRules[strRules.length - 1]?.mpa || 24;
+}
+
+// Angle correction ΔR approximation matching standard rebound hammer curve
+function approxDeltaR(R, angle) {
+  if (angle === 0) return 0;
+  if (angle === 90) {
+    // R=20 -> -5.4, R=30 -> -4.3, R=40 -> -3.4, R=50 -> -2.7
+    return roundN(-5.4 + (Math.min(60, Math.max(20, R)) - 20) * 0.09, 1);
+  }
+  if (angle === -90) return roundN(3.4 - (Math.min(60, Math.max(20, R)) - 20) * 0.04, 1);
+  return 0;
+}
+
+function calcStrengthMpa(R, angle, alpha) {
+  const dR = approxDeltaR(R, angle);
+  const Ro = R + dR;
+  const m1 = Math.round((13 * Ro - 184) * 10) / 10 * 0.0981;
+  const m2 = Math.round(10 * Ro - 110) * 0.0981;
+  const avg = (m1 + m2) / 2;
+  return { dR, Ro, m1, m2, avg, corrected: avg * alpha };
+}
+
+function findRForTargetMpa(targetMpa, angle, alpha) {
+  let bestR = 42, bestDiff = 999;
+  for (let r = 24; r <= 62; r += 0.2) {
+    const c = calcStrengthMpa(r, angle, alpha).corrected;
+    const diff = Math.abs(c - targetMpa);
+    if (diff < bestDiff) { bestDiff = diff; bestR = r; }
+  }
+  return bestR;
+}
+
+let strLoaded = null;
+let strOutBlob = null;
+let strFileName = "강도_임의값.xlsx";
+
+function setupDrop(dropId, inputId, onFile) {
+  const dz = document.getElementById(dropId);
+  const inp = document.getElementById(inputId);
+  dz.addEventListener("click", () => inp.click());
+  dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("dragover"); });
+  dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+  dz.addEventListener("drop", e => {
+    e.preventDefault(); dz.classList.remove("dragover");
+    if (e.dataTransfer.files[0]) onFile(e.dataTransfer.files[0]);
+  });
+  inp.addEventListener("change", () => { if (inp.files[0]) onFile(inp.files[0]); });
+}
+
+setupDrop("strDrop", "strFile", async file => {
+  const buf = await file.arrayBuffer();
+  strLoaded = await readWorkbookSheets(buf);
+  strFileName = file.name.replace(/\.xlsx$/i, "") + "_임의값.xlsx";
+  const dongSheets = strLoaded.sheets.filter(s => /\d+동/.test(s.name));
+  const st = document.getElementById("strFileStatus");
+  st.textContent = `불러옴: ${file.name} (동 시트 ${dongSheets.length}개: ${dongSheets.map(s=>s.name).join(", ")})`;
+  st.classList.add("show");
+  document.getElementById("btnGenStr").disabled = false;
+  document.getElementById("btnDlStr").disabled = true;
+});
+
+document.getElementById("btnGenStr").addEventListener("click", async () => {
+  if (!strLoaded) return;
+  const mode = document.getElementById("strTargetMode").value;
+  let minPct = 103, maxPct = 122;
+  if (mode === "tight_b") { minPct = 93; maxPct = 108; }
+  else if (mode === "low_c") { minPct = 78; maxPct = 98; }
+  else if (mode === "custom") {
+    minPct = +document.getElementById("strMinPct").value || 100;
+    maxPct = +document.getElementById("strMaxPct").value || 125;
+  }
+  const alpha = +document.getElementById("strAlpha").value || 0.65;
+  const spread = Math.max(1, +document.getElementById("strSpread").value || 3);
+
+  const summaryRows = [];
+  const serializer = new XMLSerializer();
+
+  for (const s of strLoaded.sheets) {
+    if (!/\d+동/.test(s.name) || !s.path) continue;
+    const xmlStr = await strLoaded.zip.file(s.path).async("string");
+    const { doc, map } = extractCellsMap(xmlStr, strLoaded.sharedStrings);
+
+    // Find measurement blocks: row r where A{r} has text (e.g. '지상23층 벽체(단부)') and B{r-1}..F{r+2} are hit cells
+    for (let r = 5; r <= 120; r += 4) {
+      const aCell = map[`A${r}`];
+      const locText = aCell && typeof aCell.val === "string" ? aCell.val.trim() : "";
+      if (!locText) continue;
+
+      const hCell = map[`H${r}`];
+      const angle = (hCell && typeof hCell.val === "number") ? hCell.val : (locText.includes("슬래브") ? 90 : 0);
+      setNumericCell(doc, map, `N${r}`, alpha);
+
+      const baseMpa = getTargetMpaForLabel(locText);
+      const targetMpa = baseMpa * rand(minPct / 100, maxPct / 100);
+      const meanR = findRForTargetMpa(targetMpa, angle, alpha);
+
+      const hits = [];
+      for (let rr = r - 1; rr <= r + 2; rr++) {
+        for (let cc = 2; cc <= 6; cc++) {
+          const v = Math.min(65, Math.max(22, Math.round(meanR + rand(-spread, spread))));
+          hits.push(v);
+          setNumericCell(doc, map, `${idxToCol(cc)}${rr}`, v);
+        }
+      }
+      const actualMeanR = hits.reduce((a, b) => a + b, 0) / hits.length;
+      const calc = calcStrengthMpa(actualMeanR, angle, alpha);
+
+      setFormulaCachedValue(doc, map, `G${r}`, roundN(actualMeanR, 2));
+      setFormulaCachedValue(doc, map, `I${r}`, calc.dR);
+      setFormulaCachedValue(doc, map, `J${r}`, roundN(calc.Ro, 2));
+      setFormulaCachedValue(doc, map, `K${r}`, roundN(calc.m1, 3));
+      setFormulaCachedValue(doc, map, `L${r}`, roundN(calc.m2, 3));
+      setFormulaCachedValue(doc, map, `M${r}`, roundN(calc.avg, 3));
+      setFormulaCachedValue(doc, map, `O${r}`, roundN(calc.corrected, 2));
+      setFormulaCachedValue(doc, map, `P${r-1}`, roundN(actualMeanR, 2));
+
+      summaryRows.push({
+        dong: s.name,
+        loc: locText,
+        angle,
+        meanR: roundN(actualMeanR, 1),
+        mpa: roundN(calc.corrected, 1),
+        baseMpa
+      });
+    }
+    strLoaded.zip.file(s.path, serializer.serializeToString(doc));
+  }
+
+  strOutBlob = await strLoaded.zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const tb = document.getElementById("strResultBody");
+  tb.innerHTML = "";
+  summaryRows.slice(0, 60).forEach(r => {
+    const okCls = r.mpa >= r.baseMpa ? "a" : "c";
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${r.dong}</td>
+      <td>${r.loc}</td>
+      <td class="num">${r.angle}°</td>
+      <td class="num">${r.meanR}</td>
+      <td class="num"><span class="pill ${okCls}">${r.mpa}</span></td>
+      <td class="num">${r.baseMpa}</td>
+    `;
+    tb.appendChild(tr);
+  });
+  document.getElementById("strSummary").textContent = `총 ${summaryRows.length}개 측정위치 채움 완료`;
+  document.getElementById("btnDlStr").disabled = false;
+  toast("강도 엑셀 임의값 채우기 완료!");
+});
+
+document.getElementById("btnDlStr").addEventListener("click", () => {
+  if (!strOutBlob) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(strOutBlob);
+  a.download = strFileName;
+  a.click();
+});
+
+// ======================== TAB 3: 탄산화 ========================
+let carbLoaded = null;
+let carbOutBlob = null;
+let carbFileName = "탄산화_임의값.xlsx";
+
+setupDrop("carbDrop", "carbFile", async file => {
+  const buf = await file.arrayBuffer();
+  carbLoaded = await readWorkbookSheets(buf);
+  carbFileName = file.name.replace(/\.xlsx$/i, "") + "_임의값.xlsx";
+  const dongSheets = carbLoaded.sheets.filter(s => /\d+동/.test(s.name));
+  const st = document.getElementById("carbFileStatus");
+  st.textContent = `불러옴: ${file.name} (동 시트 ${dongSheets.length}개: ${dongSheets.map(s=>s.name).join(", ")})`;
+  st.classList.add("show");
+  document.getElementById("btnGenCarb").disabled = false;
+  document.getElementById("btnDlCarb").disabled = true;
+});
+
+document.getElementById("btnGenCarb").addEventListener("click", async () => {
+  if (!carbLoaded) return;
+  const gradeMode = document.getElementById("carbGrade").value;
+  const covMin = +document.getElementById("carbCoverMin").value || 29;
+  const covMax = Math.max(covMin, +document.getElementById("carbCoverMax").value || 32);
+  const finish = +document.getElementById("carbFinish").value || 0;
+  const yNow = +document.getElementById("carbYearNow").value || 2026;
+  const yBuilt = +document.getElementById("carbYearBuilt").value || 2023;
+  const elapsed = Math.max(1, yNow - yBuilt);
+
+  const summaryRows = [];
+  const serializer = new XMLSerializer();
+
+  for (const s of carbLoaded.sheets) {
+    if (!/\d+동/.test(s.name) || !s.path) continue;
+    const xmlStr = await carbLoaded.zip.file(s.path).async("string");
+    const { doc, map } = extractCellsMap(xmlStr, carbLoaded.sharedStrings);
+
+    setNumericCell(doc, map, "P15", yNow);
+    setNumericCell(doc, map, "P16", yBuilt);
+
+    const fVals = [], hVals = [], aVals = [], mVals = [], oVals = [];
+    for (let r = 4; r <= 11; r++) {
+      const cCell = map[`C${r}`];
+      const dCell = map[`D${r}`];
+      const eCell = map[`E${r}`];
+      if (!cCell || !cCell.val) continue;
+
+      const realCover = roundN(rand(covMin, covMax), 1);
+      const effCover = Math.max(5, realCover - finish);
+
+      let gPick = gradeMode;
+      if (gradeMode === "mix_ab") gPick = Math.random() < 0.5 ? "a" : "b";
+      let ratio = 0.35;
+      if (gPick === "a") ratio = rand(0.14, 0.24);
+      else if (gPick === "b") ratio = rand(0.28, 0.44);
+      else if (gPick === "c") ratio = rand(0.52, 0.70);
+
+      const depth = roundN(effCover * ratio, 2);
+      setNumericCell(doc, map, `S${r}`, realCover);
+      setNumericCell(doc, map, `G${r}`, finish);
+      setNumericCell(doc, map, `F${r}`, depth);
+      if (map[`I${r}`] && !map[`I${r}`].hasFormula) setNumericCell(doc, map, `I${r}`, elapsed);
+      else setFormulaCachedValue(doc, map, `I${r}`, elapsed);
+
+      const A = depth / Math.sqrt(elapsed);
+      const life = Math.pow(effCover / A, 2);
+      const rem = life - elapsed;
+      let score = "1", grade = "a";
+      if (depth <= 0.25 * effCover) { score = "1"; grade = "a"; }
+      else if (depth <= 0.5 * effCover) { score = "3"; grade = "b"; }
+      else if (depth <= 0.75 * effCover) { score = "5"; grade = "c"; }
+      else if (depth <= effCover) { score = "7"; grade = "d"; }
+      else { score = "9"; grade = "e"; }
+
+      setFormulaCachedValue(doc, map, `H${r}`, roundN(effCover, 2));
+      setFormulaCachedValue(doc, map, `J${r}`, roundN(A, 3));
+      setFormulaCachedValue(doc, map, `M${r}`, roundN(life, 1));
+      setFormulaCachedValue(doc, map, `L${r}`, life > 100 ? "∞" : roundN(life, 1), life > 100);
+      setFormulaCachedValue(doc, map, `O${r}`, roundN(rem, 1));
+      setFormulaCachedValue(doc, map, `N${r}`, rem > 100 ? "∞" : roundN(rem, 1), rem > 100);
+      setFormulaCachedValue(doc, map, `Q${r}`, score, true);
+      setFormulaCachedValue(doc, map, `P${r}`, grade, true);
+
+      fVals.push(depth); hVals.push(effCover); aVals.push(A); mVals.push(life); oVals.push(rem);
+      summaryRows.push({
+        dong: s.name,
+        loc: dCell?.val || "",
+        member: eCell?.val || "",
+        depth,
+        cover: effCover,
+        rem: rem > 100 ? "100+" : roundN(rem, 1),
+        grade
+      });
+    }
+    if (fVals.length) {
+      const avg = arr => arr.reduce((x, y) => x + y, 0) / arr.length;
+      const avgF = avg(fVals), avgH = avg(hVals), avgO = avg(oVals);
+      setFormulaCachedValue(doc, map, "F12", roundN(avgH, 2));
+      setFormulaCachedValue(doc, map, "H12", roundN(avgH, 2));
+      setFormulaCachedValue(doc, map, "J12", roundN(avg(aVals), 3));
+      setFormulaCachedValue(doc, map, "M12", roundN(avg(mVals), 1));
+      setFormulaCachedValue(doc, map, "O12", roundN(avgO, 1));
+      setFormulaCachedValue(doc, map, "F13", roundN(Math.min(...hVals), 2));
+      setFormulaCachedValue(doc, map, "F14", roundN(Math.max(...hVals), 2));
+      setFormulaCachedValue(doc, map, "F15", roundN(avgH, 2));
+    }
+    carbLoaded.zip.file(s.path, serializer.serializeToString(doc));
+  }
+
+  carbOutBlob = await carbLoaded.zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const tb = document.getElementById("carbResultBody");
+  tb.innerHTML = "";
+  summaryRows.forEach(r => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${r.dong}</td>
+      <td>${r.loc}</td>
+      <td>${r.member}</td>
+      <td class="num">${r.depth}</td>
+      <td class="num">${r.cover}</td>
+      <td class="num">${r.rem}</td>
+      <td><span class="pill ${r.grade}">${r.grade}</span></td>
+    `;
+    tb.appendChild(tr);
+  });
+  document.getElementById("carbSummary").textContent = `총 ${summaryRows.length}개 지점 채움 완료`;
+  document.getElementById("btnDlCarb").disabled = false;
+  toast("탄산화 엑셀 임의값 채우기 완료!");
+});
+
+document.getElementById("btnDlCarb").addEventListener("click", () => {
+  if (!carbOutBlob) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(carbOutBlob);
+  a.download = carbFileName;
+  a.click();
+});
+</script>
+</body>
+</html>
